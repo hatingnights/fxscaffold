@@ -47,7 +47,6 @@ function buildManifest({ name, framework, nui, author }) {
   const out = [
     "fx_version 'cerulean'",
     "game 'gta5'",
-    "lua54 'yes'",
     '',
     `name '${name}'`,
     `author '${luaString(author)}'`,
