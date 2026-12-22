@@ -1,0 +1,13 @@
+{
+  "name": "fxscaffold",
+  "version": "1.0.0",
+  "description": "Create ready-to-run FiveM resources from the command line",
+  "type": "module",
+  "bin": { "fxscaffold": "bin/fxscaffold.js" },
+  "files": ["bin", "src", "templates"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18" },
+  "keywords": ["fivem", "lua", "scaffold", "cli"],
+  "author": "hatingnights",
+  "license": "MIT"
+}

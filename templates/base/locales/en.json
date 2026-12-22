@@ -1,0 +1,6 @@
+{
+  "title": "{{name}}",
+  "button_ping": "Contact the server",
+  "button_close": "Close",
+  "pong": "The server recognised you: %s"
+}
