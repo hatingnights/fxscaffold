@@ -1,8 +1,10 @@
 -- Runs a generated resource with stand-ins for the FiveM natives.
 -- It is not a FiveM server: it checks that the manifest resolves, every script
 -- loads and the command -> server -> client round trip works.
--- Usage: lua harness.lua <resourceDir> <name> <framework> <nui> [rageBridgeDir]
+-- Usage: lua harness.lua <resourceDir> <name> <framework> <nui> [rageBridgeDir] [notify]
+-- With [notify], ox_lib is running and rage-bridge's Config.Notify has that value.
 local dir, name, framework, nui, bridgeDir = arg[1], arg[2], arg[3], arg[4] == 'true', arg[5]
+local notify = arg[6]
 
 local function read(path)
     local file = io.open(path, 'rb')
@@ -28,7 +30,7 @@ for _, pattern in ipairs(manifest.files) do
 end
 
 local clock, clientEnv, serverEnv = 0, nil, nil
-local log = { notices = {}, nui = {}, focus = false }
+local log = { notices = {}, nui = {}, focus = false, oxlib = 0 }
 
 local function newEnv(side)
     local env = { events = {}, commands = {}, nuiCallbacks = {} }
@@ -50,12 +52,19 @@ local function newEnv(side)
     env.RegisterNetEvent = function(event, fn) env.events[event] = fn end
     env.AddEventHandler = function(event, fn) env.events[event] = fn end
     env.GetResourceState = function(resource)
+        if resource == 'ox_lib' and notify then return 'started' end
         local running = { qbx = 'qbx_core', qb = 'qb-core', esx = 'es_extended' }
         return running[framework] == resource and 'started' or 'missing'
     end
 
     local function record(text) log.notices[#log.notices + 1] = text end
     env.exports = {
+        ox_lib = {
+            notify = function(_, data)
+                log.oxlib = log.oxlib + 1
+                record(data.description)
+            end,
+        },
         ['qb-core'] = {
             GetCoreObject = function()
                 return { Functions = {
@@ -105,6 +114,7 @@ local function loadSide(env, scripts)
             local bridgeFile = script:match('^@rage%-bridge/(.+)$')
             local path = bridgeFile and (bridgeDir .. '/' .. bridgeFile) or (dir .. '/' .. script)
             assert(loadfile(path, 't', env))()
+            if notify and bridgeFile == 'config.lua' then env.Config.Notify = notify end
         end
     end
 end
@@ -147,6 +157,11 @@ if nui then
     command()
     clientEnv.events.onResourceStop(name)
     assert(log.focus == false, 'resource stop did not release focus')
+end
+
+if notify then
+    local viaOx = notify == 'framework' and 0 or #log.notices
+    assert(log.oxlib == viaOx, 'expected ' .. viaOx .. ' ox_lib notifications, got ' .. log.oxlib)
 end
 
 print('OK')

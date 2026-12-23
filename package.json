@@ -6,7 +6,7 @@
   "bin": { "fxscaffold": "bin/fxscaffold.js" },
   "files": ["bin", "src", "templates"],
   "scripts": { "test": "node --test" },
-  "engines": { "node": ">=18" },
+  "engines": { "node": ">=18.3.0" },
   "keywords": ["fivem", "lua", "scaffold", "cli"],
   "author": "hatingnights",
   "license": "MIT"

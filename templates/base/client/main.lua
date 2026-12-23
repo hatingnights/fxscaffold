@@ -8,9 +8,11 @@ local function notifyNative(message)
 end
 
 local function notify(message)
-    -- rage-bridge shows nothing in standalone without ox_lib, so use the native feed there.
+    -- In standalone, rage-bridge only shows something through ox_lib, and not when its
+    -- Config.Notify is 'framework'. Use the native feed otherwise.
     if AppConfig.UseBridge
-        and (RageBridge.Framework ~= 'standalone' or GetResourceState('ox_lib') == 'started') then
+        and (RageBridge.Framework ~= 'standalone'
+            or (GetResourceState('ox_lib') == 'started' and Config.Notify ~= 'framework')) then
         RageBridge.Notify(message, 'inform')
         return
     end

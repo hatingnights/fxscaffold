@@ -52,8 +52,10 @@ try {
     }
   }
 } catch (error) {
-  if (error instanceof ScaffoldError || error.code?.startsWith('ERR_PARSE_ARGS')) {
-    console.error(`fxscaffold: ${error.message}\nRun "fxscaffold --help" for usage.`);
+  // System errors (missing drive, permissions, full disk) carry a syscall.
+  if (error instanceof ScaffoldError || error.syscall || error.code?.startsWith('ERR_PARSE_ARGS')) {
+    const prefix = error.syscall ? 'Cannot create the resource: ' : '';
+    console.error(`fxscaffold: ${prefix}${error.message}\nRun "fxscaffold --help" for usage.`);
     process.exitCode = 1;
   } else {
     throw error;

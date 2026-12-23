@@ -64,6 +64,47 @@ test('CLI creates a resource and reports errors', (t) => {
   assert.equal(unknown.status, 1);
 });
 
+test('CLI explains an --out that is a file, without a stack trace', (t) => {
+  const dir = tempDir(t);
+  const file = join(dir, 'afile');
+  writeFileSync(file, 'mine');
+  for (const out of [file, join(file, 'sub')]) {
+    const result = spawnSync(process.execPath, [CLI, 'demo', '-o', out], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^fxscaffold: Cannot create the output folder .+ is a file/);
+    assert.doesNotMatch(result.stderr, /^\s+at /m);
+  }
+  assert.equal(readFileSync(file, 'utf8'), 'mine');
+});
+
+test('CLI reports other filesystem errors without a stack trace', (t) => {
+  // A path component this long is refused on every system.
+  const out = join(tempDir(t), 'x'.repeat(300));
+  const result = spawnSync(process.execPath, [CLI, 'demo', '-o', out], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^fxscaffold: Cannot create the resource: E[A-Z]+: /);
+  assert.doesNotMatch(result.stderr, /^\s+at /m);
+});
+
+test('control characters in the author cannot break the manifest', () => {
+  const author = 'Zoë\ra\nb\r\nc\td\0e\x1bf\x7fg';
+  const manifest = renderResource({ name: 'demo', author }).get('fxmanifest.lua');
+  assert.equal(manifest.split('\n').find((line) => line.startsWith('author ')), "author 'Zoë a b c d e f g'");
+});
+
+test('says when a name is reserved on Windows', () => {
+  for (const name of ['con', 'prn', 'aux', 'nul', 'com1', 'lpt9']) {
+    assert.throws(() => renderResource({ name }), { constructor: ScaffoldError, message: /reserved/ }, name);
+  }
+  assert.throws(() => renderResource({ name: 'Upper' }), (error) => !error.message.includes('reserved'));
+});
+
+test('engines rules out Node versions without util.parseArgs', () => {
+  const { engines } = JSON.parse(readFileSync(path('../package.json'), 'utf8'));
+  const [, major, minor = '0'] = engines.node.match(/^>=(\d+)(?:\.(\d+))?/);
+  assert.ok(Number(major) > 18 || (Number(major) === 18 && Number(minor) >= 3), `engines.node is ${engines.node}`);
+});
+
 const scenarios = [
   ['standalone', 'standalone'],
   ...['standalone', 'qb', 'qbx', 'esx'].map((running) => ['rage-bridge', running]),
@@ -83,6 +124,17 @@ for (const [framework, running] of scenarios) {
     });
   }
 }
+
+const noBridge = !hasLua ? 'lua not installed' : !hasBridge ? 'rage-bridge not found' : false;
+test('with ox_lib and no framework, the notification follows Config.Notify', { skip: noBridge }, (t) => {
+  const out = tempDir(t);
+  createResource({ name: 'demo', framework: 'rage-bridge', outDir: out });
+  for (const mode of ['auto', 'ox_lib', 'framework']) {
+    const args = [HARNESS, join(out, 'demo'), 'demo', 'standalone', 'false', BRIDGE, mode];
+    const result = spawnSync('lua', args, { encoding: 'utf8' });
+    assert.equal(result.status, 0, `Config.Notify='${mode}': ${result.stderr}`);
+  }
+});
 
 test('NUI script reacts to messages and posts to the resource', () => {
   const elements = {};

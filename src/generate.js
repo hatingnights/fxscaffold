@@ -13,16 +13,19 @@ export class ScaffoldError extends Error {}
 
 export function validateName(name) {
   if (!name) throw new ScaffoldError('Missing resource name.');
-  if (!NAME_PATTERN.test(name) || WINDOWS_RESERVED.test(name)) {
+  if (WINDOWS_RESERVED.test(name)) {
+    throw new ScaffoldError(`Invalid resource name "${name}". It is a reserved device name on Windows.`);
+  }
+  if (!NAME_PATTERN.test(name)) {
     throw new ScaffoldError(
       `Invalid resource name "${name}". Use 2-64 characters: lowercase letters, digits, "_" or "-", starting with a letter.`,
     );
   }
 }
 
-/** Escapes a value that goes inside a single-quoted Lua string. */
+/** Escapes a value that goes inside a single-quoted Lua string. Control characters become spaces. */
 export function luaString(value) {
-  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r\n|[\x00-\x1f\x7f]/g, ' ');
 }
 
 function lines(list) {
@@ -106,7 +109,16 @@ export function renderResource({ name, framework = 'standalone', nui = false, au
 export function createResource({ outDir = '.', ...options }) {
   const files = renderResource(options);
   const target = resolve(outDir, options.name);
-  mkdirSync(resolve(outDir), { recursive: true });
+  try {
+    mkdirSync(resolve(outDir), { recursive: true });
+  } catch (error) {
+    if (error.code === 'EEXIST' || error.code === 'ENOTDIR') {
+      throw new ScaffoldError(
+        `Cannot create the output folder "${resolve(outDir)}": it, or part of its path, is a file. Nothing was changed.`,
+      );
+    }
+    throw error;
+  }
   try {
     mkdirSync(target);
   } catch (error) {
