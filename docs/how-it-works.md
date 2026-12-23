@@ -31,7 +31,7 @@ examples/            check script used by the tutorial
 - **Unknown placeholders are errors.** A typo in a template cannot reach a generated resource.
 - **`AppConfig`, not `Config`.** rage-bridge's `config.lua` defines `Config` and is loaded into the same resource.
 - **Event names come from `GetCurrentResourceName()`.** Two generated resources do not answer each other.
-- **A notification fallback.** In standalone, rage-bridge only shows something through `ox_lib`, and not with `Config.Notify = 'framework'`. The client uses the native feed otherwise.
+- **A notification fallback.** In standalone, the client posts to the native feed itself unless rage-bridge would use `ox_lib`, so it also works with older copies of rage-bridge, which showed nothing there.
 
 ## Safety and privacy
 
